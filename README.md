@@ -1,5 +1,10 @@
 # PD Extra - Sistema Filey: desplegado a web en Render
 
+## Video demostrativo
+
+[Sistema de Stands Filey](https://youtu.be/CKfO65_0hus)
+
+
 Programa realizado para administrar editoriales, stands, reservas y pagos de una feria del libro. El proyecto evolucionó desde una aplicación de escritorio con arquitectura MVC y persistencia en SQLite hacia una **aplicación web desplegada en la nube** mediante Spring Boot, Docker y Render, conservando intacta la lógica de negocio y la base de datos originales.
 
 Para este trabajo, Se uso como punto de partida la entrega pasada (PD7), se corrigieron ambiguedades en los archivos `.java` (como en `reservaDAO` o el `main.java`) con la intención de hacer el código más robusto que su versión anterior, así como modificaciones en el `pom.xml` existente para preparar el despliegue. Se agregaron también archivos y carpetas para crear la interfaz y los controladores web necesarios para que el sistema fuese lo más fiel a la versión en Swing. 
