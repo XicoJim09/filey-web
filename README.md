@@ -1,30 +1,46 @@
-# PD7 - Sistema Filey: Adición de listas de pagos pendientes y pagos completados
+# PD Extra - Sistema Filey: desplegado a web en Render
 
-Programa realizado para administrar editoriales, stands, reservas y pagos dee una feria del libro. Antes realizar la modificación, se tuvo que resolver de inmediato el detalle sobre la MVC, ya que la salida lo arrojaba en PowerShell y las variables ya estaban declaradas, usted podrá ver la PD6 y comparar los cambios realizados en la PD7 al respecto.
+Programa realizado para administrar editoriales, stands, reservas y pagos de una feria del libro. El proyecto evolucionó desde una aplicación de escritorio con arquitectura MVC y persistencia en SQLite hacia una **aplicación web desplegada en la nube** mediante Spring Boot, Docker y Render, conservando intacta la lógica de negocio y la base de datos originales.
 
-Por falta de tiempo, la interfaz está hecha con Swing gracias a la ayuda de mi poco confiable asistente personal (Copilot) y los datos se guardan en SQLite.
+Para este trabajo, Se uso como punto de partida la entrega pasada (PD7), se corrigieron ambiguedades en los archivos `.java` (como en `reservaDAO` o el `main.java`) con la intención de hacer el código más robusto que su versión anterior, así como modificaciones en el `pom.xml` existente para preparar el despliegue. Se agregaron también archivos y carpetas para crear la interfaz y los controladores web necesarios para que el sistema fuese lo más fiel a la versión en Swing. 
+
+Tambíen se eliminaron archivos que no tenían utilidad alguna dentro y resultaban redundantes dentro del repositorio.
+
+Las correcciones son mínimas (exceptuando las que hicieron posibles el despliegue). si desea realizar más comparativas técnicas y de carácter documental, le exhorto a revisar y comparar respecto a su antecesora, la [PD7](https://github.com/XicoJim09/PD7).
+
+
+🔗 **Aplicación en línea:** [Sistema Filey](https://filey-web-j5ub.onrender.com)
+
+> **Nota sobre el plan gratuito de Render:** el servicio entra en reposo tras 15 minutos de inactividad (el primer acceso puede tardar ~30–50 segundos en despertar) y el almacenamiento es efímero, por lo que `filey.db` regresa a su estado inicial en cada reinicio o nuevo despliegue.
 
 ## Requisitos
 
-- JDK 25 o posterior.
+- JDK 21 o posterior (compatible con el contenedor Docker `eclipse-temurin:21`).
 - Maven 3.x.
-- Conexión a Internet la primera vez que se compila, para descargar SQLite JDBC.
+- Conexión a Internet la primera vez que se compila, para descargar Spring Boot y el controlador SQLite JDBC definidos en `pom.xml`.
 
 Swing ya viene incluido con Java. Maven descarga el controlador SQLite indicado en `pom.xml`.
 
 ## Arquitectura MVC
 
-- **Vista:** `VentanaFiley` muestra las pestañas y formularios para editar la información.
-- **Controlador:** `ControladorFiley` recibe las acciones de la ventana y las dirige a la operación adecuada.
+El sistema mantiene la separación **MVC** original y agrega una capa web que reutiliza el mismo controlador y los mismos DAO:
+
+- **Vista de escritorio (Swing):** `VentanaFiley` muestra las pestañas y formularios locales.
+- **Vista web (HTML/CSS/JS):** `main/resources/static/index.html` ofrece las 5 pestañas de administración (*Editoriales*, *Stands*, *Reservas*, *Pagos* y *Estado de pagos*) comunicándose con el backend mediante `fetch`.
+- **API REST:** `ApiFileyController` expone los endpoints bajo `/api/**` (`/editoriales`, `/stands`, `/reservas`, `/pagos`, `/estado-pagos/completos` y `/estado-pagos/saldos`).
+- **Controlador:** `ControladorFiley` recibe las acciones (tanto de Swing como de la API REST) y las dirige a la operación adecuada.
 - **Modelo:** las clases `*DAO` consultan o cambian la base de datos. Los registros representan los datos que pasan entre las capas.
 - **Persistencia:** `ConexionSQLite` abre la conexión y `InicializadorSQLite` prepara las tablas.
 
-El recorrido básico es: **Ventana → Controlador → DAO → SQLite**.
+El recorrido básico es: **Vista (Web / Swing) → ApiFileyController → ControladorFiley → DAO → SQLite**.
 
 ### Diagrama de clases
 
 ```mermaid
 classDiagram
+    AplicacionWebFiley --> ApiFileyController : expone API REST
+    index_html ..> ApiFileyController : peticiones HTTP/JSON
+    ApiFileyController --> ControladorFiley : delega operaciones
     Main ..> ConexionSQLite : abre
     Main ..> InicializadorSQLite : prepara tablas
     Main --> VentanaFiley : inicia
@@ -41,7 +57,7 @@ classDiagram
 
 ## Persistencia y lecturas JDBC
 
-La aplicación crea `filey.db` en la carpeta desde donde se ejecuta (si se inicia desde la raíz del proyecto, queda allí). Al iniciar, crea las tablas si todavía no existen y agrega algunos datos de ejemplo sin duplicarlos.
+La aplicación crea `filey.db` en la raíz del proyecto. Al iniciar, crea las tablas si todavía no existen y agrega datos iniciales de ejemplo sin duplicarlos.
 
 La base de datos tiene cuatro tablas:
 
@@ -102,7 +118,7 @@ En la pestaña **Pagos**, ingresa el ID de la reserva, el importe y la fecha. La
 
 El sistema revisa que el importe sea positivo, no tenga más de dos decimales y no supere el saldo. También valida las fechas de la reserva y que los pagos se registren en orden. Hay que pagar al menos el 15% antes o en la fecha de vencimiento inicial; después se pueden registrar pagos hasta la fecha límite de liquidación. Al llegar al 15%, el stand reservado pasa a ocupado.
 
-En **Estado de pagos** se muestran las editoriales con saldo cero y las que todavía deben dinero. Una reserva que ya tiene pagos no se puede cancelar desde la ventana, para conservar el historial.
+En **Estado de pagos** se muestran las editoriales con pagos completos (saldo cero) y el saldo pendiente de cada editorial. Una reserva que ya tiene pagos registrados no se puede cancelar para conservar el historial.
 
 ## Excepciones y errores
 
@@ -113,13 +129,22 @@ En **Estado de pagos** se muestran las editoriales con saldo cero y las que toda
 
 Los errores de las operaciones de la ventana se muestran en un mensaje para que el usuario sepa qué corregir.
 
-## Compilar y ejecutar
+En la versión web, estas excepciones se traducen en respuestas HTTP con mensajes JSON claros que se muestran en la barra de estado de la interfaz.
 
-Desde una terminal abierta en la carpeta del proyecto:
+## Compilar y ejecutar en local
+
+Desde una terminal abierta en la raíz del proyecto:
 
 ```powershell
-mvn clean compile
-mvn exec:java
+mvn spring-boot:run
 ```
 
-También se puede abrir `main/java/filey/Main.java` en VS Code y usar **Run Java**. El proyecto está configurado para compilar con Java 25.
+O abriendo `main/java/filey/AplicacionWebFiley.java` en VS Code y seleccionando **Run Java**. Una vez iniciado, abre `http://localhost:8080` en tu navegador.
+
+### Versión de escritorio (Swing)
+
+Abre `main/java/filey/Main.java` en VS Code y selecciona **Run Java**.
+
+## Despliegue en la nube (Docker y Render)
+
+El proyecto incluye un `Dockerfile` multietapa que compila el `.jar` con Maven (`maven:3.9-eclipse-temurin-21`) y lo ejecuta sobre `eclipse-temurin:21-jre` junto con `filey.db`, adaptándose automáticamente al puerto dinámico asignado por Render (`${PORT:-8080}`).
