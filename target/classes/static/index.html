@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FILEY - Administración Web</title>
+    <style>
+        :root {
+            --primario: #1e3a8a;
+            --primario-hover: #1d4ed8;
+            --fondo: #f3f4f6;
+            --tarjeta: #ffffff;
+            --borde: #d1d5db;
+            --texto: #1f2937;
+            --exito: #065f46;
+            --exito-bg: #d1fae5;
+            --error: #991b1b;
+            --error-bg: #fee2e2;
+        }
+        * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+        body { margin: 0; background: var(--fondo); color: var(--texto); }
+        header {
+            background: var(--primario); color: white; padding: 1rem 1.5rem;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        header h1 { margin: 0; font-size: 1.35rem; }
+        main { max-width: 1150px; margin: 1.5rem auto; padding: 0 1rem; }
+        .tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+        .tab-btn {
+            padding: 0.6rem 1.1rem; border: 1px solid var(--borde); background: var(--tarjeta);
+            border-radius: 6px; cursor: pointer; font-weight: 600; color: var(--texto);
+        }
+        .tab-btn.active { background: var(--primario); color: white; border-color: var(--primario); }
+        .panel { display: none; background: var(--tarjeta); padding: 1.25rem; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .panel.active { display: block; }
+        .form-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 0.75rem; margin-bottom: 1rem;
+        }
+        label { display: flex; flex-direction: column; font-size: 0.85rem; font-weight: 600; gap: 0.25rem; }
+        input {
+            padding: 0.5rem; border: 1px solid var(--borde); border-radius: 5px; font-size: 0.9rem;
+        }
+        .acciones { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+        button {
+            padding: 0.55rem 1rem; border: none; border-radius: 5px; cursor: pointer;
+            font-weight: 600; background: var(--primario); color: white;
+        }
+        button:hover { background: var(--primario-hover); }
+        button.secundario { background: #4b5563; }
+        button.secundario:hover { background: #374151; }
+        button.peligro { background: #dc2626; }
+        button.peligro:hover { background: #b91c1c; }
+        .tabla-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; font-size: 0.9rem; }
+        th, td { border: 1px solid var(--borde); padding: 0.55rem 0.75rem; text-align: left; }
+        th { background: #f9fafb; }
+        tbody tr:hover { background: #eff6ff; cursor: pointer; }
+        #estado {
+            margin-bottom: 1rem; padding: 0.75rem 1rem; border-radius: 6px;
+            font-weight: 600; display: none;
+        }
+        #estado.ok { display: block; background: var(--exito-bg); color: var(--exito); }
+        #estado.err { display: block; background: var(--error-bg); color: var(--error); }
+        h3 { margin-top: 1.25rem; margin-bottom: 0.5rem; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>FILEY - Administración de la Feria del Libro</h1>
+        <button class="secundario" onclick="cargarTodo()">Actualizar listas</button>
+    </header>
+
+    <main>
+        <div id="estado"></div>
+
+        <div class="tabs">
+            <button class="tab-btn active" onclick="cambiarTab('editoriales', this)">Editoriales</button>
+            <button class="tab-btn" onclick="cambiarTab('stands', this)">Stands</button>
+            <button class="tab-btn" onclick="cambiarTab('reservas', this)">Reservas</button>
+            <button class="tab-btn" onclick="cambiarTab('pagos', this)">Pagos</button>
+            <button class="tab-btn" onclick="cambiarTab('estado-pagos', this)">Estado de pagos</button>
+        </div>
+
+        <!-- EDITORIALES -->
+        <section id="tab-editoriales" class="panel active">
+            <div class="form-grid">
+                <label>ID editorial <input type="number" id="ed-id"></label>
+                <label>Nombre <input type="text" id="ed-nombre"></label>
+            </div>
+            <div class="acciones">
+                <button onclick="crearEditorial()">Crear editorial</button>
+                <button class="secundario" onclick="actualizarEditorial()">Guardar nombre</button>
+            </div>
+            <div class="tabla-wrap">
+                <table>
+                    <thead><tr><th>ID</th><th>Editorial</th></tr></thead>
+                    <tbody id="tbody-editoriales"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- STANDS -->
+        <section id="tab-stands" class="panel">
+            <div class="form-grid">
+                <label>ID stand <input type="number" id="st-id"></label>
+                <label>Ancho (m) <input type="number" step="0.01" id="st-ancho"></label>
+                <label>Largo (m) <input type="number" step="0.01" id="st-largo"></label>
+                <label>Precio/m² <input type="number" step="0.01" id="st-precio"></label>
+                <input type="hidden" id="st-estado" value="DISPONIBLE">
+            </div>
+            <div class="acciones">
+                <button onclick="crearStand()">Crear stand</button>
+                <button class="secundario" onclick="actualizarStand()">Guardar medidas</button>
+                <button class="secundario" onclick="cambiarEstadoStand('BLOQUEADO')">Bloquear</button>
+                <button class="secundario" onclick="cambiarEstadoStand('DISPONIBLE')">Desbloquear</button>
+            </div>
+            <div class="tabla-wrap">
+                <table>
+                    <thead><tr><th>ID</th><th>Ancho (m)</th><th>Largo (m)</th><th>Precio/m²</th><th>Estado</th></tr></thead>
+                    <tbody id="tbody-stands"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- RESERVAS -->
+        <section id="tab-reservas" class="panel">
+            <div class="form-grid">
+                <label>ID reserva <input type="number" id="res-id"></label>
+                <label>ID editorial <input type="number" id="res-ed-id"></label>
+                <label>ID stand <input type="number" id="res-st-id" onchange="calcularTotalStand()"></label>
+                <label>Creación <input type="date" id="res-creacion"></label>
+                <label>Vencimiento <input type="date" id="res-vencimiento"></label>
+                <label>Liquidación <input type="date" id="res-liquidacion"></label>
+                <label>Total ($) <input type="number" step="0.01" id="res-total"></label>
+            </div>
+            <div class="acciones">
+                <button onclick="crearReserva()">Crear reserva</button>
+                <button class="peligro" onclick="cancelarReserva()">Cancelar reserva sin pagos</button>
+            </div>
+            <div class="tabla-wrap">
+                <table>
+                    <thead>
+                        <tr><th>ID</th><th>ID Ed.</th><th>Editorial</th><th>Stand</th><th>Creación</th><th>Vencimiento</th><th>Liquidación</th><th>Total</th><th>Estado</th></tr>
+                    </thead>
+                    <tbody id="tbody-reservas"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- PAGOS -->
+        <section id="tab-pagos" class="panel">
+            <div class="form-grid">
+                <label>ID reserva <input type="number" id="pag-res-id"></label>
+                <label>Importe ($) <input type="number" step="0.01" id="pag-importe"></label>
+                <label>Fecha de pago <input type="date" id="pag-fecha"></label>
+            </div>
+            <div class="acciones">
+                <button onclick="registrarPago()">Registrar pago</button>
+            </div>
+            <div class="tabla-wrap">
+                <table>
+                    <thead><tr><th>ID pago</th><th>ID reserva</th><th>ID Ed.</th><th>Editorial</th><th>Importe</th><th>Fecha</th></tr></thead>
+                    <tbody id="tbody-pagos"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- ESTADO DE PAGOS -->
+        <section id="tab-estado-pagos" class="panel">
+            <h3>Editoriales con pagos completos</h3>
+            <div class="tabla-wrap">
+                <table>
+                    <thead><tr><th>ID editorial</th><th>Editorial</th><th>Reservado</th><th>Pagado</th><th>Saldo</th></tr></thead>
+                    <tbody id="tbody-completos"></tbody>
+                </table>
+            </div>
+            <h3>Saldo de cada editorial</h3>
+            <div class="tabla-wrap">
+                <table>
+                    <thead><tr><th>ID editorial</th><th>Editorial</th><th>Reservado</th><th>Pagado</th><th>Saldo</th></tr></thead>
+                    <tbody id="tbody-saldos"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        let standsCache = [];
+        const hoy = new Date().toISOString().split('T')[0];
+        document.getElementById('res-creacion').value = hoy;
+        document.getElementById('pag-fecha').value = hoy;
+
+        function cambiarTab(nombre, boton) {
+            document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('tab-' + nombre).classList.add('active');
+            boton.classList.add('active');
+        }
+
+        function mostrarMensaje(texto, esError = false) {
+            const el = document.getElementById('estado');
+            el.textContent = texto;
+            el.className = esError ? 'err' : 'ok';
+        }
+
+        async function api(url, metodo = 'GET', cuerpo = null) {
+            const opciones = { method: metodo, headers: { 'Content-Type': 'application/json' } };
+            if (cuerpo) opciones.body = JSON.stringify(cuerpo);
+            const resp = await fetch(url, opciones);
+            const data = await resp.json();
+            if (!resp.ok) throw new Error(data.error || 'Error en la operación');
+            return data;
+        }
+
+        async function cargarTodo() {
+            try {
+                const [editoriales, stands, reservas, pagos, completos, saldos] = await Promise.all([
+                    api('/api/editoriales'), api('/api/stands'), api('/api/reservas'),
+                    api('/api/pagos'), api('/api/estado-pagos/completos'), api('/api/estado-pagos/saldos')
+                ]);
+                standsCache = stands;
+
+                document.getElementById('tbody-editoriales').innerHTML = editoriales.map(e =>
+                    `<tr onclick="seleccionarEditorial(${e.identificadorEditorial}, '${e.nombreEditorial.replace(/'/g, "\\'")}')">
+                        <td>${e.identificadorEditorial}</td><td>${e.nombreEditorial}</td>
+                    </tr>`).join('');
+
+                document.getElementById('tbody-stands').innerHTML = stands.map(s =>
+                    `<tr onclick="seleccionarStand(${s.identificadorStand}, ${s.anchoEnMetros}, ${s.largoEnMetros}, ${s.precioPorMetroCuadrado}, '${s.estado}')">
+                        <td>${s.identificadorStand}</td><td>${s.anchoEnMetros}</td><td>${s.largoEnMetros}</td>
+                        <td>$${Number(s.precioPorMetroCuadrado).toFixed(2)}</td><td>${s.estado}</td>
+                    </tr>`).join('');
+
+                document.getElementById('tbody-reservas').innerHTML = reservas.map(r =>
+                    `<tr onclick="document.getElementById('res-id').value=${r.identificadorReserva}">
+                        <td>${r.identificadorReserva}</td><td>${r.identificadorEditorial}</td><td>${r.nombreEditorial}</td>
+                        <td>${r.identificadorStand}</td><td>${r.fechaCreacion}</td><td>${r.fechaVencimiento}</td>
+                        <td>${r.fechaLimiteLiquidacion}</td><td>$${Number(r.precioTotal).toFixed(2)}</td><td>${r.estado}</td>
+                    </tr>`).join('');
+
+                document.getElementById('tbody-pagos').innerHTML = pagos.map(p =>
+                    `<tr>
+                        <td>${p.identificadorPago}</td><td>${p.identificadorReserva}</td><td>${p.identificadorEditorial}</td>
+                        <td>${p.nombreEditorial}</td><td>$${Number(p.importePago).toFixed(2)}</td><td>${p.fechaPago}</td>
+                    </tr>`).join('');
+
+                const filaEstado = e => `<tr>
+                    <td>${e.identificadorEditorial}</td><td>${e.nombreEditorial}</td>
+                    <td>$${Number(e.totalReservado).toFixed(2)}</td><td>$${Number(e.totalPagado).toFixed(2)}</td>
+                    <td>$${Number(e.saldoPendiente).toFixed(2)}</td></tr>`;
+
+                document.getElementById('tbody-completos').innerHTML = completos.map(filaEstado).join('');
+                document.getElementById('tbody-saldos').innerHTML = saldos.map(filaEstado).join('');
+            } catch (err) {
+                mostrarMensaje(err.message, true);
+            }
+        }
+
+        function seleccionarEditorial(id, nombre) {
+            document.getElementById('ed-id').value = id;
+            document.getElementById('ed-nombre').value = nombre;
+        }
+
+        function seleccionarStand(id, ancho, largo, precio, estado) {
+            document.getElementById('st-id').value = id;
+            document.getElementById('st-ancho').value = ancho;
+            document.getElementById('st-largo').value = largo;
+            document.getElementById('st-precio').value = precio;
+            document.getElementById('st-estado').value = estado;
+        }
+
+        function calcularTotalStand() {
+            const id = Number(document.getElementById('res-st-id').value);
+            const stand = standsCache.find(s => s.identificadorStand === id);
+            if (stand) {
+                const total = Number(stand.anchoEnMetros) * Number(stand.largoEnMetros) * Number(stand.precioPorMetroCuadrado);
+                document.getElementById('res-total').value = total.toFixed(2);
+            }
+        }
+
+        async function ejecutarAccion(fn) {
+            try {
+                const res = await fn();
+                mostrarMensaje(res.mensaje || 'Operación completada.');
+                await cargarTodo();
+            } catch (err) {
+                mostrarMensaje(err.message, true);
+            }
+        }
+
+        const crearEditorial = () => ejecutarAccion(() => api('/api/editoriales', 'POST', {
+            identificadorEditorial: Number(document.getElementById('ed-id').value),
+            nombreEditorial: document.getElementById('ed-nombre').value.trim()
+        }));
+
+        const actualizarEditorial = () => ejecutarAccion(() => api('/api/editoriales/' + document.getElementById('ed-id').value, 'PUT', {
+            nombreEditorial: document.getElementById('ed-nombre').value.trim()
+        }));
+
+        const crearStand = () => ejecutarAccion(() => api('/api/stands', 'POST', {
+            identificadorStand: Number(document.getElementById('st-id').value),
+            anchoEnMetros: Number(document.getElementById('st-ancho').value),
+            largoEnMetros: Number(document.getElementById('st-largo').value),
+            precioPorMetroCuadrado: Number(document.getElementById('st-precio').value)
+        }));
+
+        const actualizarStand = () => ejecutarAccion(() => api('/api/stands/' + document.getElementById('st-id').value, 'PUT', {
+            anchoEnMetros: Number(document.getElementById('st-ancho').value),
+            largoEnMetros: Number(document.getElementById('st-largo').value),
+            precioPorMetroCuadrado: Number(document.getElementById('st-precio').value),
+            estado: document.getElementById('st-estado').value
+        }));
+
+        const cambiarEstadoStand = (nuevoEstado) => ejecutarAccion(() => api('/api/stands/' + document.getElementById('st-id').value, 'PUT', {
+            anchoEnMetros: Number(document.getElementById('st-ancho').value),
+            largoEnMetros: Number(document.getElementById('st-largo').value),
+            precioPorMetroCuadrado: Number(document.getElementById('st-precio').value),
+            estado: nuevoEstado
+        }));
+
+        const crearReserva = () => ejecutarAccion(() => api('/api/reservas', 'POST', {
+            identificadorReserva: Number(document.getElementById('res-id').value),
+            identificadorEditorial: Number(document.getElementById('res-ed-id').value),
+            identificadorStand: Number(document.getElementById('res-st-id').value),
+            fechaCreacion: document.getElementById('res-creacion').value,
+            fechaVencimiento: document.getElementById('res-vencimiento').value,
+            fechaLimiteLiquidacion: document.getElementById('res-liquidacion').value,
+            precioTotal: Number(document.getElementById('res-total').value)
+        }));
+
+        const cancelarReserva = () => ejecutarAccion(() =>
+            api('/api/reservas/' + document.getElementById('res-id').value, 'DELETE'));
+
+        const registrarPago = () => ejecutarAccion(() => api('/api/pagos', 'POST', {
+            identificadorReserva: Number(document.getElementById('pag-res-id').value),
+            importePago: Number(document.getElementById('pag-importe').value),
+            fechaPago: document.getElementById('pag-fecha').value
+        }));
+
+        cargarTodo();
+    </script>
+</body>
+</html>
